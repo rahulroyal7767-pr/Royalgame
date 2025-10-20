@@ -1,1 +1,108 @@
+<!doctype html>
+<html>
+<head>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Simple Pong</title>
+  <style>
+    body { margin:0; display:flex; height:100vh; align-items:center; justify-content:center; background:#111; }
+    canvas { background:#222; max-width:100%; height:auto; }
+  </style>
+</head>
+<body>
+  <canvas id="game" width="600" height="400"></canvas>
+  <script>
+    const canvas = document.getElementById('game');
+    const ctx = canvas.getContext('2d');
 
+    const paddle = { w:10, h:80, x:10, y: (canvas.height-80)/2, speed:6 };
+    const ai = { w:10, h:80, x: canvas.width-20, y: (canvas.height-80)/2, speed:4 };
+    const ball = { x: canvas.width/2, y: canvas.height/2, r:8, vx:4, vy:3 };
+
+    let playerScore = 0, aiScore = 0;
+    let touchY = null;
+
+    function resetBall(winner){
+      ball.x = canvas.width/2; ball.y = canvas.height/2;
+      ball.vx = (winner === 'player') ?  -4 : 4;
+      ball.vy = (Math.random()*4 - 2);
+    }
+
+    function update(){
+      // player paddle follow touch/mouse (mobile friendly)
+      if(touchY !== null){
+        const target = touchY - paddle.h/2;
+        paddle.y += (target - paddle.y) * 0.2;
+      }
+
+      // AI simple follow
+      if(ai.y + ai.h/2 < ball.y) ai.y += ai.speed;
+      else ai.y -= ai.speed;
+      // clamp
+      ai.y = Math.max(0, Math.min(canvas.height - ai.h, ai.y));
+      paddle.y = Math.max(0, Math.min(canvas.height - paddle.h, paddle.y));
+
+      // move ball
+      ball.x += ball.vx; ball.y += ball.vy;
+
+      // top/bottom collision
+      if(ball.y - ball.r < 0 || ball.y + ball.r > canvas.height) ball.vy *= -1;
+
+      // paddle collisions
+      if(ball.x - ball.r < paddle.x + paddle.w && ball.y > paddle.y && ball.y < paddle.y + paddle.h){
+        ball.vx = Math.abs(ball.vx) + 0.5;
+        ball.vx *= -1;
+        // add some spin
+        ball.vy += (ball.y - (paddle.y + paddle.h/2)) * 0.05;
+      }
+      if(ball.x + ball.r > ai.x && ball.y > ai.y && ball.y < ai.y + ai.h){
+        ball.vx = -Math.abs(ball.vx) - 0.5;
+        ball.vy += (ball.y - (ai.y + ai.h/2)) * 0.05;
+      }
+
+      // score
+      if(ball.x < 0){ aiScore++; resetBall('ai'); }
+      if(ball.x > canvas.width){ playerScore++; resetBall('player'); }
+    }
+
+    function draw(){
+      ctx.clearRect(0,0,canvas.width,canvas.height);
+      // middle line
+      ctx.fillStyle = '#555';
+      for(let i=10;i<canvas.height;i+=24) ctx.fillRect(canvas.width/2 -1, i, 2, 12);
+
+      // paddles
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(paddle.x, paddle.y, paddle.w, paddle.h);
+      ctx.fillRect(ai.x, ai.y, ai.w, ai.h);
+
+      // ball
+      ctx.beginPath();
+      ctx.arc(ball.x, ball.y, ball.r, 0, Math.PI*2);
+      ctx.fill();
+
+      // score
+      ctx.font = '24px sans-serif';
+      ctx.fillText(playerScore, canvas.width/2 - 60, 30);
+      ctx.fillText(aiScore, canvas.width/2 + 40, 30);
+    }
+
+    function loop(){
+      update();
+      draw();
+      requestAnimationFrame(loop);
+    }
+
+    // input (touch/mouse)
+    canvas.addEventListener('touchmove', e => {
+      e.preventDefault();
+      touchY = e.touches[0].clientY - canvas.getBoundingClientRect().top;
+    }, { passive:false });
+    canvas.addEventListener('mousemove', e => {
+      touchY = e.clientY - canvas.getBoundingClientRect().top;
+    });
+
+    // start
+    loop();
+  </script>
+</body>
+</html>
